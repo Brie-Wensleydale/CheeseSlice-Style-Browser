@@ -8,7 +8,44 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
 const COPY_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>';
 
 let DATA = { characters: [], models: [], sections: {}, styles: [], base_prompt: "" };
-let state = { character: "", model: "", section: "", view: "char", search: "", rating: "", tags: [], sort: "index", size: "m", band: "" };
+let state = { character: "", model: "", category: "styles", section: "", view: "char", search: "", rating: "", tags: [], sort: "index", size: "m", band: "" };
+
+/* Categories: styles is the only populated set today. 'pose' is being built,
+   'expressions' is deliberately N/A (0 of 26 read on Krea 2 Turbo). Each
+   category carries its own tag vocabulary, shown in the chip row. */
+const CATEGORIES = [
+  { id: "styles", label: "styles" },
+  { id: "pose", label: "pose" },
+  { id: "gestures", label: "hand gestures" },
+  { id: "expressions", label: "expressions (N/A)" },
+];
+const CATEGORY_TAGS = {
+  pose: ["standing", "sitting", "kneeling", "lying", "crouching", "jumping", "running",
+         "walking", "dance", "fighting", "magic", "athletic", "anime", "portrait",
+         "fashion", "heroic", "leaning", "unbalanced", "floating", "climbing", "umbrella poses"],
+  gestures: ["face", "hair", "body", "gesture"],
+  expressions: ["N/A"],
+  styles: null,
+};
+
+/* Each category owns its image sets: styles -> Brie Wizard, pose -> the pose set, etc.
+   data.json may override with DATA.sets = { styles: [...], pose: [...], gestures: [...] }. */
+const CATEGORY_SETS = {
+  styles: null,
+  pose: ["Brie Photo", "Brie 3D", "Brie Anime", "Brie Clone Wars", "Brie Comics", "Brie Alice"],
+  gestures: ["Brie Photo"],
+  expressions: [],
+};
+function setsForCategory() {
+  const fromData = DATA.sets && DATA.sets[state.category];
+  if (Array.isArray(fromData) && fromData.length) return fromData;
+  if (state.category === "styles") return DATA.characters || [];
+  return CATEGORY_SETS[state.category] || [];
+}
+const CATEGORY_EMPTY = {
+  pose: "✦ pose set not imported yet — the ground/dynamic re-render is in progress",
+  expressions: "✦ expressions — N/A. The 188-row library was audited on Krea 2 Turbo: 0 of 26 read, so this set is not being built.",
+};
 let compareA = null, compareB = null;
 let lbStyle = null, lbView = "char", lbIdx = 0;
 
@@ -60,15 +97,35 @@ function populateSelects() {
   m.value = state.model;
   m.hidden = models.length < 2 && !models[0];
 
+  const cat = $("catFilter");
+  if (cat) {
+    cat.innerHTML = "";
+    for (const c of CATEGORIES) cat.appendChild(new Option(c.label, c.id));
+    cat.value = state.category;
+  }
+
   const c = $("charFilter");
   c.innerHTML = "";
-  for (const x of DATA.characters) c.appendChild(new Option(x, x));
+  const sets = setsForCategory();
+  for (const x of sets) c.appendChild(new Option(x, x));
+  if (!sets.length) { const o = new Option("N/A", ""); o.disabled = true; c.appendChild(o); }
+  state.character = sets.includes(state.character) ? state.character : (sets[0] || "");
   c.value = state.character;
 }
 
 /* ---------- event wiring ---------- */
 function bindControls() {
   $("modelFilter").onchange = (e) => { state.model = e.target.value; state.section = ""; state.tags = []; render(); };
+  const catSel = $("catFilter");
+  if (catSel) catSel.onchange = (e) => {
+    state.category = e.target.value;
+    state.section = "";
+    state.tags = [];
+    const sets = setsForCategory();
+    state.character = sets[0] || "";
+    populateSelects();
+    render();
+  };
   $("charFilter").onchange = (e) => { state.character = e.target.value; state.section = ""; state.tags = []; render(); };
   $("ratingFilter").onchange = (e) => { state.rating = e.target.value; renderGrid(); };
   $("bandFilter").onchange = (e) => { state.band = e.target.value; renderGrid(); };
@@ -124,7 +181,10 @@ function bindControls() {
 
 /* ---------- rendering ---------- */
 function stylesForCharacter() {
-  return DATA.styles.filter((s) => s.character === state.character && (!state.model || !s.model || s.model === state.model));
+  const cat = state.category || "styles";
+  return DATA.styles.filter((s) => (s.cat || "styles") === cat
+    && s.character === state.character
+    && (!state.model || !s.model || s.model === state.model));
 }
 
 function availableTypes() {
@@ -152,10 +212,23 @@ function render() {
 
 function renderSectionChips() {
   const wrap = $("sectionChips");
-  const secs = DATA.sections[state.character] || {};
-  let html = `<span class="chip ${state.section === "" ? "active" : ""}" data-sec="">all traditions <span class="n">${stylesForCharacter().length}</span></span>`;
-  for (const sec of Object.keys(secs)) {
-    html += `<span class="chip ${state.section === sec ? "active" : ""}" data-sec="${esc(sec)}">${esc(sec)} <span class="n">${secs[sec]}</span></span>`;
+  const cards = stylesForCharacter();
+  if (!cards.length) {
+    wrap.innerHTML = `<span class="chip active" data-sec="">all <span class="n">0</span></span>` +
+      (state.category === "expressions" ? `<span class="chip">N/A</span>`
+        : `<span class="chip">${state.category === "pose" ? "pose set pending" : "nothing yet"}</span>`);
+    return;
+  }
+  const derived = {};
+  for (const c of cards) { const k = c.section || "other"; derived[k] = (derived[k] || 0) + 1; }
+  const stored = (DATA.sections[state.character] || {});
+  // derive from the cards actually in this category: a set's stored sections describe another
+  // category (pose sections showing up under gestures) and must not bleed across.
+  const useSecs = Object.keys(derived).length ? derived : stored;
+  let html = `<span class="chip ${state.section === "" ? "active" : ""}" data-sec="">` +
+    `all ${state.category === "styles" ? "traditions" : "categories"} <span class="n">${cards.length}</span></span>`;
+  for (const sec of Object.keys(useSecs)) {
+    html += `<span class="chip ${state.section === sec ? "active" : ""}" data-sec="${esc(sec)}">${esc(sec)} <span class="n">${useSecs[sec]}</span></span>`;
   }
   wrap.innerHTML = html;
   wrap.querySelectorAll(".chip").forEach((c) => {
@@ -163,15 +236,26 @@ function renderSectionChips() {
   });
 }
 
+/* Tag vocabulary follows the selected category, not just the style cards. */
+function categoryTagMap() {
+  const all = new Map();
+  const cards = stylesForCharacter();
+  if (cards.length) {
+    for (const s of cards) for (const t of s.tags || []) all.set(t, (all.get(t) || 0) + 1);
+    return all;
+  }
+  for (const t of CATEGORY_TAGS[state.category] || []) all.set(t, 0);
+  return all;
+}
+
 function renderTagChips() {
   const wrap = $("tagChips");
-  const all = new Map();
-  for (const s of stylesForCharacter()) for (const t of s.tags) all.set(t, (all.get(t) || 0) + 1);
+  const all = categoryTagMap();
   if (all.size === 0) { wrap.innerHTML = ""; return; }
   let html = "";
   for (const [t, n] of [...all.entries()].sort()) {
     const on = state.tags.includes(t);
-    html += `<span class="chip ${on ? "active" : ""}" data-tag="${esc(t)}">${esc(t)} <span class="n">${n}</span></span>`;
+    html += `<span class="chip ${on ? "active" : ""}" data-tag="${esc(t)}">${esc(t)}${n ? ` <span class="n">${n}</span>` : ""}</span>`;
   }
   wrap.innerHTML = html;
   wrap.querySelectorAll(".chip").forEach((c) => {
@@ -209,10 +293,20 @@ function thumbFor(s) {
 }
 
 function renderGrid() {
+  if (!stylesForCharacter().length) {
+    $("grid").innerHTML = "";
+    $("countBadge").textContent = "0 / 0";
+    const e = $("empty");
+    e.hidden = false;
+    e.textContent = CATEGORY_EMPTY[state.category] || "✦ nothing in this category yet";
+    return;
+  }
   const list = filterStyles();
   const grid = $("grid");
   $("countBadge").textContent = `${list.length} / ${stylesForCharacter().length}`;
-  $("empty").hidden = list.length > 0;
+  const empty = $("empty");
+  empty.hidden = list.length > 0;
+  empty.textContent = "✦ no styles match";
   grid.dataset.view = state.view;
   grid.dataset.size = state.size;
 
@@ -258,7 +352,7 @@ function renderGrid() {
 
 /* ---------- prompt copying ---------- */
 function styleById(id) { return DATA.styles.find((x) => x.id === id); }
-function styleTextOf(s) { return (s && (s.style_text || "")) || ""; }
+function styleTextOf(s) { return (s && (s.style_only || s.style_text || "")) || ""; }
 function fullPromptOf(s) {
   const prompts = DATA.prompts || {};
   const base = ((s && prompts[s.character]) || DATA.base_prompt || "").trim();
