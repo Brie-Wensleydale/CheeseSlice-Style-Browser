@@ -16,13 +16,9 @@ function assetUrl(p) {
 }
 let state = { character: "", model: "", category: "styles", section: "", view: "char", search: "", rating: "", tags: [], sort: "index", size: "m", band: "" };
 
-/* Categories: styles is the only populated set today. 'pose' is being built,
-   'expressions' is deliberately N/A (0 of 26 read on Krea 2 Turbo). Each
-   category carries its own tag vocabulary, shown in the chip row. */
+/* Categories: styles only for launch; pose/gestures will be added back when built. */
 const CATEGORIES = [
   { id: "styles", label: "styles" },
-  { id: "pose", label: "pose" },
-  { id: "expressions", label: "expressions (N/A)" },
 ];
 const CATEGORY_TAGS = {
   pose: ["standing", "sitting", "kneeling", "lying", "crouching", "jumping", "running",
@@ -106,6 +102,7 @@ function populateSelects() {
     cat.innerHTML = "";
     for (const c of CATEGORIES) cat.appendChild(new Option(c.label, c.id));
     cat.value = state.category;
+    cat.hidden = CATEGORIES.length < 2;
   }
 
   const c = $("charFilter");
