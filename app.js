@@ -7,7 +7,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
 ));
 const COPY_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>';
 
-let DATA = { characters: [], models: [], sections: {}, styles: [], base_prompt: "" };
+let DATA = { characters: [], models: [], sections: {}, styles: [], base_prompt: "", image_base: "" };
+function assetUrl(p) {
+  if (!p) return "";
+  if (/^https?:\/\//i.test(p) || p.startsWith("/")) return p;
+  const base = (DATA.image_base || "").replace(/\/+$/, "");
+  return base ? `${base}/${p.replace(/^\/+/, "")}` : p;
+}
 let state = { character: "", model: "", category: "styles", section: "", view: "char", search: "", rating: "", tags: [], sort: "index", size: "m", band: "" };
 
 /* Categories: styles is the only populated set today. 'pose' is being built,
@@ -16,14 +22,12 @@ let state = { character: "", model: "", category: "styles", section: "", view: "
 const CATEGORIES = [
   { id: "styles", label: "styles" },
   { id: "pose", label: "pose" },
-  { id: "gestures", label: "hand gestures" },
   { id: "expressions", label: "expressions (N/A)" },
 ];
 const CATEGORY_TAGS = {
   pose: ["standing", "sitting", "kneeling", "lying", "crouching", "jumping", "running",
          "walking", "dance", "fighting", "magic", "athletic", "anime", "portrait",
          "fashion", "heroic", "leaning", "unbalanced", "floating", "climbing", "umbrella poses"],
-  gestures: ["face", "hair", "body", "gesture"],
   expressions: ["N/A"],
   styles: null,
 };
@@ -219,16 +223,11 @@ function renderSectionChips() {
         : `<span class="chip">${state.category === "pose" ? "pose set pending" : "nothing yet"}</span>`);
     return;
   }
-  const derived = {};
-  for (const c of cards) { const k = c.section || "other"; derived[k] = (derived[k] || 0) + 1; }
-  const stored = (DATA.sections[state.character] || {});
-  // derive from the cards actually in this category: a set's stored sections describe another
-  // category (pose sections showing up under gestures) and must not bleed across.
-  const useSecs = Object.keys(derived).length ? derived : stored;
+  const secs = (DATA.sections[state.character] || {});
   let html = `<span class="chip ${state.section === "" ? "active" : ""}" data-sec="">` +
     `all ${state.category === "styles" ? "traditions" : "categories"} <span class="n">${cards.length}</span></span>`;
-  for (const sec of Object.keys(useSecs)) {
-    html += `<span class="chip ${state.section === sec ? "active" : ""}" data-sec="${esc(sec)}">${esc(sec)} <span class="n">${useSecs[sec]}</span></span>`;
+  for (const sec of Object.keys(secs)) {
+    html += `<span class="chip ${state.section === sec ? "active" : ""}" data-sec="${esc(sec)}">${esc(sec)} <span class="n">${secs[sec]}</span></span>`;
   }
   wrap.innerHTML = html;
   wrap.querySelectorAll(".chip").forEach((c) => {
@@ -289,7 +288,7 @@ function filterStyles() {
 function thumbFor(s) {
   let imgs = s.images[state.view];
   if (!imgs || imgs.length === 0) imgs = s.images.char;
-  return imgs && imgs[0] ? imgs[0].thumb : null;
+  return imgs && imgs[0] ? assetUrl(imgs[0].thumb) : null;
 }
 
 function renderGrid() {
@@ -509,7 +508,7 @@ function renderLightboxImage() {
   const imgs = s.images[lbView] || [];
   if (imgs.length === 0) { $("lbImg").src = ""; $("lbImgIdx").textContent = ""; $("lbImgNav").hidden = true; return; }
   lbIdx = Math.min(lbIdx, imgs.length - 1);
-  $("lbImg").src = imgs[lbIdx].url;
+  $("lbImg").src = assetUrl(imgs[lbIdx].url);
   $("lbImgIdx").textContent = `${lbIdx + 1} / ${imgs.length}`;
   $("lbImgNav").hidden = imgs.length < 2;
 }
@@ -599,16 +598,18 @@ function compareImage(id) {
 }
 function renderCompare() {
   const a = compareImage(compareA), b = compareImage(compareB);
+  const aUrl = a ? assetUrl(a.url) : "";
+  const bUrl = b ? assetUrl(b.url) : "";
   // bottom layer = A (left), clipped top layer = B (right of the handle)
-  $("cmImgBottom").src = a ? a.url : "";
-  $("cmImgTop").src = b ? b.url : "";
+  $("cmImgBottom").src = aUrl;
+  $("cmImgTop").src = bUrl;
   $("cmTagA").textContent = compareA ? "A · " + styleLabel(compareA) : "";
   $("cmTagB").textContent = compareB ? "B · " + styleLabel(compareB) : "";
   const side = document.createElement("div");
   side.className = "cm-side";
   side.innerHTML =
-    `<figure class="cm-side-fig">${a ? `<img src="${a.url}" alt="">` : ""}<figcaption>A · ${esc(styleLabel(compareA))}</figcaption></figure>` +
-    `<figure class="cm-side-fig">${b ? `<img src="${b.url}" alt="">` : ""}<figcaption>B · ${esc(styleLabel(compareB))}</figcaption></figure>`;
+    `<figure class="cm-side-fig">${aUrl ? `<img src="${esc(aUrl)}" alt="">` : ""}<figcaption>A · ${esc(styleLabel(compareA))}</figcaption></figure>` +
+    `<figure class="cm-side-fig">${bUrl ? `<img src="${esc(bUrl)}" alt="">` : ""}<figcaption>B · ${esc(styleLabel(compareB))}</figcaption></figure>`;
   const old = $("cmStage").querySelector(".cm-side");
   if (old) old.remove();
   $("cmStage").appendChild(side);
