@@ -16,16 +16,18 @@ function assetUrl(p) {
 }
 let state = { character: "", model: "", category: "styles", section: "", view: "char", search: "", rating: "", tags: [], sort: "index", size: "m", band: "" };
 
-/* Categories: styles only for launch; pose/gestures will be added back when built. */
+/* Categories: styles, poses, and hand gestures. */
 const CATEGORIES = [
   { id: "styles", label: "styles" },
+  { id: "pose", label: "poses" },
+  { id: "gestures", label: "hand gestures" },
 ];
 const CATEGORY_TAGS = {
+  styles: [],
   pose: ["standing", "sitting", "kneeling", "lying", "crouching", "jumping", "running",
-         "walking", "dance", "fighting", "magic", "athletic", "anime", "portrait",
-         "fashion", "heroic", "leaning", "unbalanced", "floating", "climbing", "umbrella poses"],
-  expressions: ["N/A"],
-  styles: null,
+         "walking", "fighting", "dance", "athletic", "magic", "anime", "portrait",
+         "fashion", "heroic", "leaning", "unbalanced", "floating", "action with prop", "umbrella poses"],
+  gestures: ["face", "hair", "body", "gesture"],
 };
 
 /* Each category owns its image sets: styles -> Brie Wizard, pose -> the pose set, etc.
@@ -220,10 +222,11 @@ function renderSectionChips() {
         : `<span class="chip">${state.category === "pose" ? "pose set pending" : "nothing yet"}</span>`);
     return;
   }
-  const secs = (DATA.sections[state.character] || {});
+  const secs = {};
+  for (const c of cards) secs[c.section] = (secs[c.section] || 0) + 1;
   let html = `<span class="chip ${state.section === "" ? "active" : ""}" data-sec="">` +
     `all ${state.category === "styles" ? "traditions" : "categories"} <span class="n">${cards.length}</span></span>`;
-  for (const sec of Object.keys(secs)) {
+  for (const sec of Object.keys(secs).sort()) {
     html += `<span class="chip ${state.section === sec ? "active" : ""}" data-sec="${esc(sec)}">${esc(sec)} <span class="n">${secs[sec]}</span></span>`;
   }
   wrap.innerHTML = html;
