@@ -16,11 +16,14 @@ function assetUrl(p) {
 }
 let state = { character: "", model: "", category: "styles", section: "", view: "char", search: "", rating: "", tags: [], sort: "index", size: "m", band: "" };
 
-/* Categories: styles, poses, and hand gestures. */
+/* Categories: styles, poses, hand gestures, lighting, mood, and camera. */
 const CATEGORIES = [
   { id: "styles", label: "styles" },
   { id: "pose", label: "poses" },
   { id: "gestures", label: "hand gestures" },
+  { id: "lighting", label: "lighting" },
+  { id: "mood", label: "mood" },
+  { id: "camera", label: "camera" },
 ];
 const CATEGORY_TAGS = {
   styles: [],
@@ -28,6 +31,9 @@ const CATEGORY_TAGS = {
          "walking", "fighting", "dance", "athletic", "magic", "anime", "portrait",
          "fashion", "heroic", "leaning", "unbalanced", "floating", "action with prop", "umbrella poses"],
   gestures: ["face", "hair", "body", "gesture"],
+  lighting: ["technique", "direction", "time", "source", "stylized"],
+  mood: ["neutral", "warm", "cold", "dark", "bright"],
+  camera: ["camera angle", "shot size", "subject orientation", "composition", "vignette & framing"],
 };
 
 /* Each category owns its image sets: styles -> Brie Wizard, pose -> the pose set, etc.
