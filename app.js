@@ -22,6 +22,7 @@ const CATEGORIES = [
   { id: "pose", label: "poses" },
   { id: "gestures", label: "hand gestures" },
   { id: "wardrobe", label: "wardrobe" },
+  { id: "scenes", label: "scenes" },
   { id: "lighting", label: "lighting" },
   { id: "mood", label: "mood" },
   { id: "camera", label: "camera" },
