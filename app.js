@@ -19,6 +19,7 @@ let state = { character: "", model: "", category: "styles", section: "", view: "
 /* Categories: styles, poses, hand gestures, wardrobe, lighting, mood, camera. */
 const CATEGORIES = [
   { id: "styles", label: "styles" },
+  { id: "anima", label: "anima + lora" },
   { id: "pose", label: "poses" },
   { id: "gestures", label: "hand gestures" },
   { id: "wardrobe", label: "wardrobe" },
@@ -27,8 +28,11 @@ const CATEGORIES = [
   { id: "mood", label: "mood" },
   { id: "camera", label: "camera" },
 ];
+/* Categories whose cards are all one model: model filter locks to it. */
+const CATEGORY_MODELS = { anima: "Anima + LoRA" };
 const CATEGORY_TAGS = {
   styles: [],
+  anima: [],
   pose: ["standing", "sitting", "kneeling", "lying", "crouching", "jumping", "running",
          "walking", "fighting", "dance", "athletic", "magic", "anime", "portrait",
          "fashion", "heroic", "leaning", "unbalanced", "floating", "action with prop", "umbrella poses"],
@@ -105,7 +109,9 @@ function populateSelects() {
   m.innerHTML = "";
   const models = (DATA.models && DATA.models.length) ? DATA.models : ["—"];
   for (const x of models) m.appendChild(new Option(x, x));
-  m.value = state.model;
+  const lockedModel = CATEGORY_MODELS[state.category];
+  m.value = lockedModel || state.model;
+  m.disabled = !!lockedModel;
   m.hidden = models.length < 2 && !models[0];
 
   const cat = $("catFilter");
@@ -176,6 +182,9 @@ function bindControls() {
   $("lbTagInput").onkeydown = onTagKey;
   $("dlRatings").onclick = (e) => { if (e.shiftKey) $("upRatings").click(); else exportRatings(); };
   $("upRatings").onchange = (e) => { if (e.target.files[0]) importRatings(e.target.files[0]); e.target.value = ""; };
+  $("lbFs").onclick = toggleFullscreen;
+  document.addEventListener("fullscreenchange", syncFs);
+  document.addEventListener("webkitfullscreenchange", syncFs);
   document.addEventListener("keydown", onGlobalKey);
 
   // compare
@@ -194,9 +203,10 @@ function bindControls() {
 /* ---------- rendering ---------- */
 function stylesForCharacter() {
   const cat = state.category || "styles";
+  const wantModel = CATEGORY_MODELS[cat] || state.model;
   return DATA.styles.filter((s) => (s.cat || "styles") === cat
     && s.character === state.character
-    && (!state.model || !s.model || s.model === state.model));
+    && (!wantModel || !s.model || s.model === wantModel));
 }
 
 function availableTypes() {
@@ -470,7 +480,10 @@ function openLightbox(id) {
   document.body.style.overflow = "hidden";
   renderLightbox();
 }
-function closeLightbox() { $("lightbox").hidden = true; document.body.style.overflow = ""; }
+function closeLightbox() {
+  if (fsElement()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) { try { ex.call(document); } catch (e) {} } }
+  $("lightbox").hidden = true; document.body.style.overflow = "";
+}
 function stepLightbox(dir) {
   const list = filterStyles();
   const i = list.findIndex((s) => s.id === lbStyle);
@@ -487,6 +500,7 @@ function stepImage(dir) {
 function renderLightbox() {
   const s = styleById(lbStyle); if (!s) return;
   $("lbTitle").textContent = s.style;
+  $("lbFsTitle").textContent = s.style;
   $("lbMeta").textContent = `${s.character} · ${s.model || ""} · ${s.section} · #${s.index}`.replace(" ·  ·", " ·");
   if (s.audit && s.audit.band) {
     const bits = [s.audit.band];
@@ -519,6 +533,7 @@ function renderLightboxImage() {
   lbIdx = Math.min(lbIdx, imgs.length - 1);
   $("lbImg").src = assetUrl(imgs[lbIdx].url);
   $("lbImgIdx").textContent = `${lbIdx + 1} / ${imgs.length}`;
+  if (typeof syncFs === "function") syncFs();
   $("lbImgNav").hidden = imgs.length < 2;
 }
 
@@ -656,10 +671,43 @@ function bindDivider() {
   });
 }
 
+/* ---------- fullscreen ---------- */
+function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function exitFullscreen() {
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if (ex) { try { ex.call(document); } catch (e) {} }
+}
+function toggleFullscreen() {
+  if (fsElement()) { exitFullscreen(); return; }
+  if ($("lightbox").hidden !== false) return;          // image fullscreen only applies to the open image
+  const el = document.querySelector("#lightbox .lb-panel");
+  const req = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+  if (!req) { toast("fullscreen not supported"); return; }
+  try {
+    const p = req.call(el);
+    if (p && p.catch) p.catch(() => toast("fullscreen blocked"));
+  } catch (e) { toast("fullscreen blocked"); }
+}
+function syncFs() {
+  const b = $("lbFs");
+  if (!b) return;
+  const on = !!fsElement();
+  b.classList.toggle("active", on);
+  b.textContent = on ? "⤢" : "⛶";
+  b.title = on ? "Exit fullscreen (F / Esc / Space)" : "Fullscreen image (F)";
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
 /* ---------- misc ---------- */
 function onGlobalKey(e) {
   const tag = (e.target && e.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  const fsOn = !!fsElement();
+  if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (fsOn || $("lightbox").hidden === false) { e.preventDefault(); toggleFullscreen(); }
+    return;
+  }
+  if (fsOn && (e.key === "Escape" || e.key === " ")) { e.preventDefault(); exitFullscreen(); return; }
   if ($("lightbox").hidden === false) {
     if (e.key === "Escape") closeLightbox();
     else if (e.key === "ArrowLeft") stepLightbox(-1);
