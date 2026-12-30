@@ -1,2 +1,6 @@
 *.bak
 *.tmp
+# Images live in Cloudflare R2 (https://img.cheesekraft.com), not in git.
+# Existing tracked legacy images stay tracked; new ones are ignored.
+img/
+thumbs/

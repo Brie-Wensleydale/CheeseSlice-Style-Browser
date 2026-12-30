@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>CheeseSlice ✦ Style Atlas</title>
-<link rel="stylesheet" href="style.css?v=20261211a">
+<link rel="stylesheet" href="style.css?v=20261230b">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 </head>
 <body>
@@ -106,16 +106,31 @@
       <div class="lb-side">
         <div class="lb-titlerow">
           <h2 id="lbTitle"></h2>
-          <div class="copyrow">
-            <button class="cbtn grey" id="lbCopyFull" title="Copy full prompt (base prompt + style text)">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
-            </button>
-            <button class="cbtn purple" id="lbCopyStyle" title="Copy style prompt only">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
-            </button>
-          </div>
         </div>
         <p class="lb-meta" id="lbMeta"></p>
+
+        <div class="lb-prompts">
+          <div class="lp-block">
+            <div class="lp-head">
+              <span class="lp-label">style prompt</span>
+              <button class="cbtn lp-copy" id="lbCopyStyle" title="Copy style prompt">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
+                copy
+              </button>
+            </div>
+            <div class="lp-text" id="lbStylePrompt"></div>
+          </div>
+          <div class="lp-block">
+            <div class="lp-head">
+              <span class="lp-label">picture prompt</span>
+              <button class="cbtn lp-copy" id="lbCopyFull" title="Copy picture prompt">
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
+                copy
+              </button>
+            </div>
+            <div class="lp-text" id="lbPicturePrompt"></div>
+          </div>
+        </div>
 
         <div class="lb-compact">
           <div class="lb-row">
@@ -133,6 +148,7 @@
         <div class="lb-actions">
           <button id="lbSetA">set A</button>
           <button id="lbSetB">set B</button>
+          <button id="lbModels" title="compare every model on this style">all models &#8644;</button>
         </div>
       </div>
     </div>
@@ -145,12 +161,26 @@
   <div class="cm-panel">
     <button class="lb-close" id="cmClose">✕</button>
     <div class="cm-head">
-      <select id="cmA" title="A"></select>
-      <span class="cm-vs">✦ A/B</span>
-      <select id="cmB" title="B"></select>
+      <div class="cm-tabs">
+        <button id="cmTabAB" class="active" title="compare two styles">✦ A/B</button>
+        <button id="cmTabModels" title="compare models on the same style">▦ models</button>
+      </div>
+      <select id="cmA" class="cm-abonly" title="A"></select>
+      <span class="cm-vs cm-abonly">vs</span>
+      <select id="cmB" class="cm-abonly" title="B"></select>
+      <div class="cm-mctl" id="cmModelsCtl" hidden>
+        <select id="cmStyleSel" title="style"></select>
+        <div class="cm-chips" id="cmChips"></div>
+        <div class="cm-mmodes">
+          <button id="cmGridMode" class="active" title="grid of every enabled model">▦ grid</button>
+          <button id="cmPairMode" title="slider wipe — needs exactly 2 models on">⇄ slider</button>
+          <button id="cmBlinkMode" title="blink — hold Space to cycle the enabled models">✦ blink</button>
+        </div>
+      </div>
       <div class="cm-modes">
-        <button id="cmSliderMode" class="active" title="overlay: drag the handle to reveal B underneath A">⇄ slider</button>
-        <button id="cmSideBySide" title="both images side by side">▤ side by side</button>
+        <button id="cmSliderMode" class="active cm-abonly" title="overlay: drag the handle to reveal B underneath A">⇄ slider</button>
+        <button id="cmSideBySide" class="cm-abonly" title="both images side by side">▤ side by side</button>
+        <button id="cmFs" title="Fullscreen (F)">⛶</button>
       </div>
     </div>
     <div class="cm-stage" id="cmStage">
@@ -161,14 +191,16 @@
         <span class="cm-tag cm-tag-a" id="cmTagA"></span>
         <span class="cm-tag cm-tag-b" id="cmTagB"></span>
       </div>
+      <div class="cm-mgrid" id="cmGrid" hidden></div>
     </div>
-    <p class="cm-hint">slider mode: left of the handle = <b>A</b>, right = <b>B</b> — drag the handle or click anywhere on the image</p>
+    <p class="cm-hint cm-abhint">slider mode: left of the handle = <b>A</b>, right = <b>B</b> — drag the handle or click anywhere on the image</p>
+    <p class="cm-hint cm-mhint" id="cmMHint" hidden>← / → step styles · click a pane for full view (↑ / ↓ or 1–4 swaps model) · hold Space to blink · F fullscreen</p>
   </div>
 </div>
 
 <div class="toast" id="toast" hidden></div>
 
 <script>window.STATIC = true;</script>
-<script src="app.js?v=20261220c"></script>
+<script src="app.js?v=20261230b"></script>
 </body>
 </html>
