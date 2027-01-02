@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>CheeseSlice ✦ Style Atlas</title>
-<link rel="stylesheet" href="style.css?v=20261230b">
+<link rel="stylesheet" href="style.css?v=20270102d">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 </head>
 <body>
@@ -58,10 +58,10 @@
     <span class="count" id="countBadge"></span>
   </div>
 
-  <a id="dlWorkflow" class="ctl dlflow" href="workflow_atlas.json" download="style_atlas_workflow.json"
-     title="Download the ComfyUI workflow used for these renders (API JSON)">
+  <a id="dlWorkflow" class="ctl dlflow" href="#" download="style_atlas_workflow.json"
+     title="Download the ComfyUI workflow for the selected model (API JSON)">
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
-    Krea 2 Workflow
+    <span id="dlWorkflowLabel">Krea 2 Workflow</span>
   </a>
 
   <button id="dlRatings" class="ctl dlflow2" title="Download your ratings and tags as JSON (shift-click to import a previous export)">
@@ -149,6 +149,7 @@
           <button id="lbSetA">set A</button>
           <button id="lbSetB">set B</button>
           <button id="lbModels" title="compare every model on this style">all models &#8644;</button>
+          <button id="lbDlWorkflow" title="Download custom ComfyUI workflow JSON pre-filled for this style &amp; model">&#8595; workflow</button>
         </div>
       </div>
     </div>
@@ -200,7 +201,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<script src="workflows.js?v=20270102d"></script>
 <script>window.STATIC = true;</script>
-<script src="app.js?v=20270102c"></script>
+<script src="app.js?v=20270102d"></script>
 </body>
 </html>

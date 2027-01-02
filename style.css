@@ -354,3 +354,57 @@ body {
 .cm-panel:fullscreen .cm-mgrid { max-height: 100%; width: 100%; align-content: center; }
 .cm-panel:fullscreen .cm-mgrid .mpane { max-height: 88vh; }
 .cm-panel:fullscreen .cm-mgrid.solo .mpane.solo, .cm-panel:fullscreen .cm-mgrid.solo .mpane.solo img { max-height: 92vh; aspect-ratio: auto; }
+
+/* ---------- all-models compare: full-bleed, title-above, zero-black (v20270102d) ---------- */
+#compareModal.models { padding: 0; align-items: stretch; justify-content: stretch; }
+#compareModal.models .cm-panel {
+  width: 100vw; max-width: none; height: 100vh; max-height: none;
+  margin: 0; border-radius: 0; border: none; padding: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#compareModal.models .cm-head { flex: 0 0 auto; gap: 7px; margin-bottom: 8px; }
+#compareModal.models .cm-stage {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  background: #000; border-radius: 0; overflow: hidden;
+}
+#compareModal.models .cm-mgrid {
+  flex: 1 1 auto; min-height: 0; width: 100%; height: 100%;
+  display: grid; grid-template-rows: 1fr; align-content: stretch;
+  gap: 0; padding: 0; background: #000; border-radius: 0; max-height: none;
+}
+#compareModal.models .cm-mgrid .mpane {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  aspect-ratio: auto; max-height: none; min-height: 0; min-width: 0; height: 100%; width: 100%;
+  margin: 0; padding: 0; background: #000; overflow: hidden;
+}
+#compareModal.models .cm-mgrid .mpane-title {
+  flex: 0 0 auto; width: 100%; text-align: center; background: #000; color: #fff;
+  font-size: 12.5px; font-weight: 600; letter-spacing: .02em; line-height: 1.2;
+  padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#compareModal.models .cm-mgrid .mpane img {
+  flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; object-fit: cover; display: block;
+}
+#compareModal.models .cm-mgrid .mpane-empty { border: none; border-radius: 0; justify-content: flex-start; }
+#compareModal.models .cm-mgrid .mpane-empty .mpane-msg {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 8px 14px; text-align: center;
+}
+#compareModal.models .cm-mgrid.solo { display: flex; align-items: stretch; justify-content: center; }
+#compareModal.models .cm-mgrid.solo .mpane { display: none; }
+#compareModal.models .cm-mgrid.solo .mpane.solo { display: flex; flex: 1 1 auto; max-height: none; width: 100%; height: 100%; margin: 0; }
+#compareModal.models .cm-mgrid.solo .mpane.solo img { max-height: none; max-width: none; flex: 1 1 auto; width: 100%; height: 100%; object-fit: contain; }
+#compareModal.models .cm-panel:fullscreen { padding: 0; }
+#compareModal.models .cm-panel:fullscreen .cm-head { display: none; }
+#compareModal.models .cm-panel:fullscreen .cm-stage { flex: 1; min-height: 0; }
+#compareModal.models .cm-panel:fullscreen .cm-mgrid { max-height: none; height: 100%; align-content: stretch; }
+#compareModal.models .cm-panel:fullscreen .cm-mgrid .mpane { max-height: none; }
+#compareModal.models .cm-panel:fullscreen .cm-mgrid.solo .mpane.solo,
+#compareModal.models .cm-panel:fullscreen .cm-mgrid.solo .mpane.solo img { max-height: none; aspect-ratio: auto; }
+#compareModal.models .cm-mgrid.n4 {
+  grid-auto-flow: column; grid-auto-columns: 1fr;
+  grid-template-columns: none; grid-template-rows: 100%;
+}
+#compareModal.models .cm-mgrid.n4 .mpane { max-height: none; aspect-ratio: auto; }
+#compareModal.models .cm-hint { margin: 2px 0 0; padding: 2px 4px; font-size: 11px; flex: 0 0 auto; }
+#compareModal.models .cm-panel:fullscreen .cm-hint { display: none; }

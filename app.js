@@ -37,6 +37,9 @@ const CATEGORIES = [
      itself stays, showing the single available type).
    Delete the entries here to bring categories back later. */
 const HIDDEN_MODELS = [/^anima/i];
+/* Verdicts UI (audit bands / weakest-first sort) is hidden: too subjective.
+   Underlying audit data stays in data.json. Flip to true to bring it back. */
+const SHOW_VERDICTS = false;
 const HIDDEN_CATEGORIES = ["anima", "pose", "gestures", "wardrobe", "scenes", "lighting", "mood", "camera"];
 /* Categories whose cards are all one model: model filter locks to it. */
 const CATEGORY_MODELS = { anima: "Anima + LoRA", mmh3: "MMH3 Image", qwen: "Qwen 2.1", moss: "MOSS Image" };
@@ -148,6 +151,7 @@ function populateSelects() {
   m.value = state.model;
   m.disabled = false;
   m.hidden = models.length < 2 && !models[0];
+  updateWfLabel();
 
   const cats = categoriesForModel(state.model);
   if (!cats.some((c) => c.id === state.category)) state.category = cats.length ? cats[0].id : "styles";
@@ -183,7 +187,12 @@ function bindControls() {
   };
   $("charFilter").onchange = (e) => { state.character = e.target.value; state.section = ""; state.tags = []; render(); };
   $("ratingFilter").onchange = (e) => { state.rating = e.target.value; renderGrid(); };
-  $("bandFilter").onchange = (e) => { state.band = e.target.value; renderGrid(); };
+  const bf = $("bandFilter");
+  if (bf) {
+    bf.hidden = !SHOW_VERDICTS;
+    if (!SHOW_VERDICTS) { const sw = document.querySelector('#sortSel option[value="badness"]'); if (sw) sw.remove(); }
+    bf.onchange = (e) => { state.band = e.target.value; renderGrid(); };
+  }
   $("sortSel").onchange = (e) => { state.sort = e.target.value; renderGrid(); };
   $("search").oninput = (e) => { state.search = e.target.value.toLowerCase(); renderGrid(); };
   $("search").onkeydown = (e) => { if (e.key === "Escape") { e.target.value = ""; state.search = ""; renderGrid(); } };
@@ -212,6 +221,8 @@ function bindControls() {
   $("lbImgNext").onclick = () => stepImage(1);
   $("lbCopyFull").onclick = () => copyFullPrompt(lbStyle);
   $("lbCopyStyle").onclick = () => copyStylePrompt(lbStyle);
+  if ($("dlWorkflow")) $("dlWorkflow").onclick = (e) => { e.preventDefault(); const s = wfCurrentStyle(); if (s) wfDownload(s); else toast("no style selected"); };
+  if ($("lbDlWorkflow")) $("lbDlWorkflow").onclick = () => { const s = styleById(lbStyle); if (s) wfDownload(s); };
   $("lbSetA").onclick = () => { setCompare(lbStyle, "A"); toast("A: " + (styleById(lbStyle) || {}).style); };
   $("lbSetB").onclick = () => { setCompare(lbStyle, "B"); toast("B: " + (styleById(lbStyle) || {}).style); };
   $("lbRateClear").onclick = () => rate(null);
@@ -384,7 +395,7 @@ function renderGrid() {
     const thumb = thumbFor(s);
     const stars = s.rating ? "★".repeat(s.rating) + "☆".repeat(5 - s.rating) : "";
     const cmpClass = s.id === compareA ? " cmp-a" : s.id === compareB ? " cmp-b" : "";
-    const band = s.audit && s.audit.band && s.audit.band !== "ok" ? s.audit.band : "";
+    const band = SHOW_VERDICTS && s.audit && s.audit.band && s.audit.band !== "ok" ? s.audit.band : "";
     const badge = band ? `<span class="bandbadge band-${band}">${band === "label-mismatch" ? "mismatch" : band}</span>` : "";
     return `<div class="card${cmpClass}" data-id="${s.id}">
       <img class="thumb" loading="lazy" src="${esc(thumb || "")}" alt="">
@@ -503,6 +514,50 @@ function importRatings(file) {
 }
 
 /* ---------- compare selection ---------- */
+/* ---------- per-model, per-style ComfyUI workflow download (window.SW) ---------- */
+const WF_LABELS = {
+  "Krea 2 Turbo": "Krea 2 Workflow",
+  "Qwen 2.1": "Qwen 2.1 Workflow",
+  "MOSS Image": "MOSS Workflow",
+  "MMH3 Image": "MMH3 Workflow",
+};
+function wfLabelFor(model) { return WF_LABELS[model] || "Workflow"; }
+function updateWfLabel() {
+  const el = $("dlWorkflowLabel");
+  if (el) el.textContent = wfLabelFor(state.model);
+}
+function wfCardOf(s) {
+  const st = s.style_only || s.style_text || "";
+  return {
+    atlas_id: s.atlas_id || "",
+    style: s.style || "",
+    style_text_long: s.style_text_long || st,
+    style_text: st,
+  };
+}
+function wfFor(s) {
+  if (!s || !window.SW || !window.SW.build) return null;
+  const base = (((DATA.prompts || {})[s.character]) || DATA.base_prompt || "").trim();
+  return window.SW.build(s.model || state.model, s.character || state.character, wfCardOf(s), { seed: 200, basePrompt: base });
+}
+function wfDownload(s) {
+  const g = wfFor(s);
+  if (!g) { toast("workflow generator not loaded"); return; }
+  const mk = window.SW.slug(s.model || state.model);
+  const name = "workflow_" + mk + "_" + (s.atlas_id || "style") + "_" + window.SW.slug(s.style) + ".json";
+  const blob = new Blob([JSON.stringify(g, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast("workflow: " + name);
+}
+function wfCurrentStyle() {
+  if ($("lightbox") && $("lightbox").hidden === false && lbStyle) { const s = styleById(lbStyle); if (s) return s; }
+  const list = filterStyles();
+  return list[0] || null;
+}
 function toggleComparePick(id) {
   if (compareA == null) { setCompare(id, "A"); return; }
   if (compareB == null && id !== compareA) { setCompare(id, "B"); openCompare(compareA, id, "slider"); return; }
@@ -559,7 +614,7 @@ function renderLightbox() {
   $("lbTitle").textContent = s.style;
   $("lbFsTitle").textContent = s.style;
   $("lbMeta").textContent = `${s.character} · ${s.model || ""} · ${s.section} · #${s.index}`.replace(" ·  ·", " ·");
-  if (s.audit && s.audit.band) {
+  if (SHOW_VERDICTS && s.audit && s.audit.band) {
     const bits = [s.audit.band];
     if (s.audit.ssim != null) bits.push("ssim " + Number(s.audit.ssim).toFixed(3));
     if (s.audit.badness != null) bits.push("badness " + Number(s.audit.badness).toFixed(2));
@@ -863,8 +918,8 @@ function renderModelsCompare() {
     grid.className = "cm-mgrid n" + enabled.length;
     grid.innerHTML = enabled.map((m) => {
       const im = cmpImgOf(cmpRow(cur.key, m.key));
-      if (!im) return `<div class="mpane mpane-empty" data-mkey="${m.key}"><span>unavailable in ${esc(m.label)}</span><span class="mpane-tag">${esc(m.label)}</span></div>`;
-      return `<figure class="mpane" data-mkey="${m.key}"><img src="${esc(cmpUrl(im))}" data-full="${esc(cmpUrl(im))}" alt=""><span class="mpane-tag">${esc(m.label)}</span></figure>`;
+      if (!im) return `<div class="mpane mpane-empty" data-mkey="${m.key}"><div class="mpane-title">${esc(m.label)}</div><span class="mpane-msg">unavailable in ${esc(m.label)}</span></div>`;
+      return `<figure class="mpane" data-mkey="${m.key}"><figcaption class="mpane-title">${esc(m.label)}</figcaption><img src="${esc(cmpUrl(im))}" data-full="${esc(cmpUrl(im))}" alt=""></figure>`;
     }).join("");
     grid.querySelectorAll(".mpane").forEach((p) => {
       p.onclick = () => {
