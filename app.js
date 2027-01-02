@@ -559,9 +559,8 @@ function wfCurrentStyle() {
   return list[0] || null;
 }
 function toggleComparePick(id) {
-  if (compareA == null) { setCompare(id, "A"); return; }
-  if (compareB == null && id !== compareA) { setCompare(id, "B"); openCompare(compareA, id, "slider"); return; }
-  setCompare(id, "A"); setCompare(null, "B");
+  setCompare(id, "A");
+  openCompareModels(id);
 }
 function setCompare(id, slot) {
   if (slot === "A") compareA = id;
@@ -806,7 +805,7 @@ function cmpState() {
   if (cmp) return cmp;
   const saved = lsGet(LS_CMP, {}) || {};
   const dflt = CMP_MODELS.slice(0, MAX_CMP_MODELS).map((m) => m.key);
-  cmp = { tab: "ab", on: Array.isArray(saved.on) ? saved.on.slice(0, MAX_CMP_MODELS) : dflt, mode: saved.mode === "slider" ? "slider" : "grid", key: null, focus: null, blink: null, cat: "styles", blinkMs: 280, fadeMs: 0 };
+  cmp = { tab: "ab", on: Array.isArray(saved.on) ? saved.on.slice(0, MAX_CMP_MODELS) : dflt, mode: saved.mode === "slider" ? "slider" : "grid", key: null, focus: null, blink: null, cat: "styles", set: saved.set || null, blinkMs: 280, fadeMs: 0 };
   cmp.on = CMP_MODELS.map((m) => m.key).filter((k) => cmp.on.includes(k));
   if (!cmp.on.length) cmp.on = dflt.slice();
   if (cmp.on.length !== 2) cmp.mode = "grid";
@@ -826,18 +825,18 @@ function cmpKeyFor(s) { return s && s.atlas_id ? s.character + "|" + s.atlas_id 
 
 let cmpMapCache = null, cmpMapSig = "";
 function buildCmpMap() {
-  const sig = DATA.styles.length + ":" + state.character;
+  const sig = DATA.styles.length + ":" + cmpSetName();
   if (cmpMapCache && cmpMapSig === sig) return cmpMapCache;
   const map = {};
   for (const s of DATA.styles) {
-    if (s.cat || !s.atlas_id || s.character !== state.character) continue;
+    if (s.cat || !s.atlas_id || s.character !== cmpSetName()) continue;
     const key = cmpKeyFor(s);
     if (!key) continue;
     const m = CMP_MODELS.find((x) => x.match(s.model || "")) || CMP_MODELS[0];
     (map[key] = map[key] || { styles: s })[m.key] = s;
   }
   for (const s of DATA.styles) {
-    if (!s.cat || !s.atlas_id || s.character !== state.character) continue;
+    if (!s.cat || !s.atlas_id || s.character !== cmpSetName()) continue;
     const key = cmpKeyFor(s), e = map[key];
     if (!e) continue;
     const m = CMP_MODELS.find((x) => x.match(s.model || ""));
@@ -857,11 +856,17 @@ function cmpImgOf(r) {
   return a[0] || null;
 }
 function cmpUrl(im) { return im ? assetUrl(im.url || im.thumb || "") : ""; }
+function cmpSetName() { const c = cmpState(); return c.set || state.character; }
+function cmpSets(cat) {
+  cat = cat || (cmpState().cat || "styles");
+  const list = (DATA.sets && DATA.sets[cat]) || DATA.characters || [];
+  return Array.isArray(list) ? list.slice() : Object.keys(list);
+}
 function cmpList(char, cat) {
   cat = cat || (cmpState().cat || "styles");
   const list = cat === "styles"
-    ? DATA.styles.filter((s) => !s.cat && s.atlas_id && s.character === (char || state.character))
-    : DATA.styles.filter((s) => s.cat === cat && s.atlas_id && s.character === (char || state.character));
+    ? DATA.styles.filter((s) => !s.cat && s.atlas_id && s.character === (char || cmpSetName()))
+    : DATA.styles.filter((s) => s.cat === cat && s.atlas_id && s.character === (char || cmpSetName()));
   list.sort((a, b) => (a.index - b.index) || a.style.localeCompare(b.style));
   return list;
 }
@@ -874,7 +879,7 @@ function applyCmpMode() {
   $("compareModal").classList.toggle("models", m);
   $("cmModelsCtl").hidden = !m;
   $("cmMMctl").hidden = !m;
-  $("cmDlImg").hidden = !m;
+  $("cmDlImg").hidden = false;
   $("cmMHint").hidden = !m;
   $("cmGrid").hidden = !m;
   $("cmTabAB").classList.toggle("active", !m);
@@ -920,6 +925,15 @@ function renderModelsCompare() {
   if (!cats.includes(c.cat)) c.cat = "styles";
   catSel.innerHTML = cats.map((id) => { const cd = (typeof CATEGORIES !== "undefined" ? CATEGORIES : []).find((c) => c.id === id); return `<option value="${esc(id)}">${esc((cd && (cd.label || cd.name)) || (id === "styles" ? "styles" : id))}</option>`; }).join("");
   catSel.value = c.cat;
+  const setSel = $("cmSetSel"), sets = cmpSets(c.cat);
+  if (sets.length) {
+    if (!c.set || !sets.includes(c.set)) c.set = sets.includes(state.character) ? state.character : sets[0];
+  } else { c.set = state.character; }
+  if (setSel) {
+    setSel.innerHTML = sets.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    setSel.value = c.set;
+    setSel.hidden = sets.length < 2;
+  }
   const items = cmpItems(), sel = $("cmStyleSel"), grid = $("cmGrid");
   if (!items.length) {
     sel.innerHTML = `<option value="">— no styles match —</option>`;
@@ -1026,25 +1040,93 @@ function stopBlink() {
   cmpApplySolo();
   if ($("cmBlinkMode")) syncCmpModes();
 }
-function cmpDownloadImage() {
-  const c = cmpState(), en = cmpEnabled();
-  let mk = c.focus || (en[0] || {}).key;
-  if (c.blink != null) mk = (en[c.blink % en.length] || {}).key;
-  const items = cmpItems();
-  const cur = items.find((x) => x.key === c.key) || items[0];
-  const m = CMP_MODELS.find((x) => x.key === mk);
-  if (!cur || !m) { toast("nothing to download"); return; }
-  const im = cmpImgOf(cmpRow(cur.key, mk));
-  if (!im) { toast("no image for " + m.label); return; }
-  const url = cmpUrl(im);
-  const slug = (cur.s.style || "style").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 64);
-  const name = `${m.key}_${cur.s.atlas_id || cur.s.index || "style"}_${slug}.jpg`;
-  toast("↓ " + name);
-  fetch(url).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => {
+function dlBlob(url, name) {
+  return fetch(url).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => {
     const a = document.createElement("a"), u = URL.createObjectURL(b);
     a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 3000);
   }).catch(() => { window.open(url, "_blank"); });
+}
+function slugOf(s) {
+  return ((s || "style").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 64)) || "style";
+}
+function cmpDownloadAB() {
+  const aId = compareA || ($("cmA") || {}).value, bId = compareB || ($("cmB") || {}).value;
+  const ss = [[styleById(aId), "A"], [styleById(bId), "B"]].filter((p) => p[0]);
+  if (!ss.length) { toast("nothing to download"); return; }
+  ss.forEach(([s, tag], i) => {
+    const url = cmpUrl(cmpImgOf(s));
+    if (!url) return;
+    const name = `${tag}_${s.atlas_id || s.index || "style"}_${slugOf(s.style)}.jpg`;
+    toast("↓ " + name);
+    setTimeout(() => dlBlob(url, name), i * 350);
+  });
+}
+function cmpDownloadCollage(cur, en) {
+  const cells = [];
+  for (const m of en) {
+    const im = cmpImgOf(cmpRow(cur.key, m.key));
+    if (im) cells.push({ label: m.label + " - " + cur.s.style, url: cmpUrl(im) });
+  }
+  if (!cells.length) { toast("nothing to download"); return; }
+  const loadImg = (url) => new Promise((res) => {
+    const i = new Image();
+    i.crossOrigin = "anonymous";
+    i.onload = () => res(i);
+    i.onerror = () => {
+      fetch(url).then((r) => r.blob()).then((b) => {
+        const j = new Image();
+        j.onload = () => res(j);
+        j.onerror = () => res(null);
+        j.src = URL.createObjectURL(b);
+      }).catch(() => res(null));
+    };
+    i.src = url;
+  });
+  Promise.all(cells.map((cel) => loadImg(cel.url).then((im) => (im ? Object.assign(cel, { im }) : null)))).then((list) => {
+    const ok = list.filter(Boolean);
+    if (!ok.length) { toast("nothing to download"); return; }
+    const H = 900, PAD = 12, LH = 46;
+    const bw = ok.map((cel) => Math.max(1, Math.round(H * ((cel.im.naturalWidth || 2) / (cel.im.naturalHeight || 3)))));
+    const W = bw.reduce((x, y) => x + y, 0) + PAD * (ok.length + 1);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H + LH + PAD * 2;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, cv.height);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
+    ctx.font = "700 26px system-ui, sans-serif";
+    let x = PAD;
+    ok.forEach((cel, i) => {
+      ctx.fillText(cel.label, x + bw[i] / 2, PAD + LH / 2, Math.max(20, bw[i] - 8));
+      ctx.drawImage(cel.im, x, PAD + LH, bw[i], H);
+      x += bw[i] + PAD;
+    });
+    const name = `allmodels_${cur.s.atlas_id || cur.s.index || "style"}_${slugOf(cur.s.style)}.jpg`;
+    toast("↓ " + name);
+    cv.toBlob((b) => {
+      if (!b) { toast("collage failed"); return; }
+      const a = document.createElement("a"), u = URL.createObjectURL(b);
+      a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+    }, "image/jpeg", 0.92);
+  });
+}
+function cmpDownloadImage() {
+  const c = cmpState();
+  if (c.tab === "ab") { cmpDownloadAB(); return; }
+  const en = cmpEnabled(), items = cmpItems();
+  const cur = items.find((x) => x.key === c.key) || items[0];
+  if (!cur) { toast("nothing to download"); return; }
+  if (!c.focus && c.blink == null && c.mode !== "slider" && en.length > 1) { cmpDownloadCollage(cur, en); return; }
+  let mk = c.focus || (en[0] || {}).key;
+  if (c.blink != null) mk = (en[c.blink % en.length] || {}).key;
+  const m = CMP_MODELS.find((x) => x.key === mk);
+  if (!m) { toast("nothing to download"); return; }
+  const im = cmpImgOf(cmpRow(cur.key, mk));
+  if (!im) { toast("no image for " + m.label); return; }
+  const url = cmpUrl(im);
+  const name = `${m.key}_${cur.s.atlas_id || cur.s.index || "style"}_${slugOf(cur.s.style)}.jpg`;
+  toast("↓ " + name);
+  dlBlob(url, name);
 }
 function cmpSetMode(m) {
   const c = cmpState();
@@ -1098,6 +1180,12 @@ function pzApply() {
   g.style.setProperty("--pz", pz.z);
   g.style.setProperty("--px", pz.tx.toFixed(1) + "px");
   g.style.setProperty("--py", pz.ty.toFixed(1) + "px");
+  pzHint();
+}
+function pzHint() {
+  const h = $("fsHint"); if (!h) return;
+  const fe = fsElement();
+  h.classList.toggle("show", pz.z <= PZ_MIN + 1e-6 && !!fe && fe.classList.contains("cm-panel"));
 }
 function pzReset() { pz.z = 1; pz.tx = 0; pz.ty = 0; pzApply(); }
 function pzZoom(f, cx, cy) {
@@ -1114,10 +1202,10 @@ function pzKeys(e) {
   if (!pzActive()) return false;
   const k = e.key;
   const pan = (dx, dy) => { e.preventDefault(); pzPan(dx, dy); return true; };
-  if (k === "ArrowLeft" || k === "a" || k === "A") return pan(PZ_STEP, 0);
-  if (k === "ArrowRight" || k === "d" || k === "D") return pan(-PZ_STEP, 0);
-  if (k === "ArrowUp" || k === "w" || k === "W") return pan(0, PZ_STEP);
-  if (k === "ArrowDown" || k === "s" || k === "S") return pan(0, -PZ_STEP);
+  if (k === "a" || k === "A") return pan(PZ_STEP, 0);
+  if (k === "d" || k === "D") return pan(-PZ_STEP, 0);
+  if (k === "w" || k === "W") return pan(0, PZ_STEP);
+  if (k === "s" || k === "S") return pan(0, -PZ_STEP);
   if (k === "q" || k === "Q" || k === "-" || k === "_") { e.preventDefault(); pzZoom(1 / 1.25); return true; }
   if (k === "e" || k === "E" || k === "+" || k === "=") { e.preventDefault(); pzZoom(1.25); return true; }
   if (k === "0") { e.preventDefault(); pzReset(); return true; }
@@ -1167,6 +1255,7 @@ function bindPz() {
 function handleModelsKey(e) {
   const c = cmpState(), grid = $("cmGrid");
   if (pzKeys(e)) return true;
+  if (e.key === "x" || e.key === "X") { e.preventDefault(); stopBlink(); setCmpTab("ab"); return true; }
   if (e.key === " ") {
     e.preventDefault();
     if (!e.repeat) startBlink();
@@ -1226,6 +1315,14 @@ function bindModelsCompare() {
     c.key = e.target.value;
     stopBlink();
     c.focus = null;
+    e.target.blur();
+    renderModelsCompare();
+  };
+  const setSelEl = $("cmSetSel");
+  if (setSelEl) setSelEl.onchange = (e) => {
+    const c = cmpState();
+    c.set = e.target.value; c.key = null; c.focus = null;
+    stopBlink();
     e.target.blur();
     renderModelsCompare();
   };
@@ -1316,6 +1413,7 @@ function syncFs() {
     cb.textContent = on ? "\u2922" : "\u26f6";
     cb.title = on ? "Exit fullscreen (F)" : "Fullscreen (F)";
   }
+  if (typeof pzHint === "function") pzHint();
 }
 
 /* ---------- misc ---------- */
@@ -1327,7 +1425,11 @@ function onGlobalKey(e) {
     if (fsOn || $("lightbox").hidden === false || $("compareModal").hidden === false) { e.preventDefault(); toggleFullscreen(); }
     return;
   }
-  if ($("compareModal").hidden === false && cmpState().tab === "models" && handleModelsKey(e)) return;
+  if ($("compareModal").hidden === false) {
+    const cmTab = cmpState().tab;
+    if (cmTab === "models" && handleModelsKey(e)) return;
+    if (cmTab === "ab" && (e.key === "x" || e.key === "X")) { e.preventDefault(); setCmpTab("models"); return; }
+  }
   if (fsOn && (e.key === "Escape" || e.key === " ")) { e.preventDefault(); exitFullscreen(); return; }
   if ($("lightbox").hidden === false) {
     if (e.key === "Escape") closeLightbox();

@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>CheeseSlice ✦ Style Atlas</title>
-<link rel="stylesheet" href="style.css?v=20270102f">
+<link rel="stylesheet" href="style.css?v=20270102g">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 </head>
 <body>
@@ -183,6 +183,7 @@
         <button id="cmSideBySide" class="cm-abonly" title="both images side by side">▤ side by side</button>
         <div class="cm-mmctl cm-mctl" id="cmMMctl" hidden>
           <select id="cmCatSel" title="category"></select>
+          <select id="cmSetSel" title="sets"></select>
           <select id="cmStyleSel" title="style"></select>
           <div class="cm-modes" id="cmMModes">
             <button id="cmGridMode" class="active" title="grid of every enabled model">▦ grid</button>
@@ -203,6 +204,7 @@
         <span class="cm-tag cm-tag-b" id="cmTagB"></span>
       </div>
       <div class="cm-mgrid" id="cmGrid" hidden></div>
+      <div class="fs-hint" id="fsHint">drag or WASD: pan &middot; wheel or Q / E: zoom &middot; 0: reset &middot; F: exit fullscreen</div>
     </div>
     <p class="cm-hint cm-abhint">slider mode: left of the handle = <b>A</b>, right = <b>B</b> — drag the handle or click anywhere on the image</p>
     <p class="cm-hint cm-mhint" id="cmMHint" hidden>← / → step styles · click a pane for full view (↑ / ↓ or 1–4 swaps model) · hold Space to blink · F fullscreen</p>
@@ -211,8 +213,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="workflows.js?v=20270102f"></script>
+<script src="workflows.js?v=20270102g"></script>
+<script src="app.js?v=20270102g"></script>
 <script>window.STATIC = true;</script>
-<script src="app.js?v=20270102f"></script>
 </body>
 </html>

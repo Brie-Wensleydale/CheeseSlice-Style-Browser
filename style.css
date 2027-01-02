@@ -395,7 +395,7 @@ body {
 #compareModal.models .cm-mgrid.solo .mpane.solo { display: flex; flex: 1 1 auto; max-height: none; width: 100%; height: 100%; margin: 0; }
 #compareModal.models .cm-mgrid.solo .mpane.solo img { max-height: none; max-width: none; flex: 1 1 auto; width: 100%; height: 100%; object-fit: contain; }
 #compareModal.models .cm-panel.fs-on { padding: 0; }
-#compareModal.models .cm-panel.fs-on .cm-head { display: none; }
+#compareModal.models .cm-panel.fs-on .cm-head { display: flex; }
 #compareModal.models .cm-panel.fs-on .cm-stage { flex: 1; min-height: 0; }
 #compareModal.models .cm-panel.fs-on .cm-mgrid { max-height: none; height: 100%; align-content: stretch; }
 #compareModal.models .cm-panel.fs-on .cm-mgrid .mpane { max-height: none; }
@@ -418,8 +418,8 @@ body {
 .cm-row2 > select { flex: 1 1 160px; min-width: 120px; }
 .cm-chipwrap { flex: 0 1 auto; flex-wrap: nowrap; gap: 5px; display: inline-flex; align-items: center; }
 .cm-mmctl { flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; min-width: 0; }
-.cm-mmctl #cmCatSel { flex: 0 0 auto; min-width: 90px; background: var(--chip); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
-.cm-mmctl #cmStyleSel { flex: 1 1 200px; min-width: 120px; max-width: 560px; background: var(--chip); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
+.cm-mmctl #cmCatSel, .cm-mmctl #cmSetSel { flex: 0 0 auto; min-width: 92px; background: var(--chip); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
+.cm-mmctl #cmStyleSel { flex: 1 1 140px; min-width: 90px; max-width: 560px; background: var(--chip); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; }
 .cm-mmctl .cm-modes { flex: 0 0 auto; }
 .cm-num { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; flex: 0 0 auto; }
 .cm-num input { width: 58px; background: var(--chip); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; font-size: 12px; }
@@ -432,10 +432,19 @@ body {
 .cm-mgrid.blinkfade { display: block; position: relative; }
 .cm-mgrid.blinkfade .mpane { position: absolute; inset: 0; opacity: 0; transition: opacity var(--cmfade, 0ms) linear; pointer-events: none; }
 .cm-mgrid.blinkfade .mpane.solo { opacity: 1; display: flex; }
+#compareModal.models .cm-mgrid.blinkfade .mpane-view img { object-fit: contain; }
+
+/* bottom-left navigation hint, shown when zoomed all the way out (v20270102g) */
+#compareModal.models .cm-stage { position: relative; }
+.fs-hint { position: absolute; left: 14px; bottom: 12px; z-index: 20; pointer-events: none; opacity: 0; transition: opacity .15s;
+  font-size: 12px; color: #8c8c8c; background: rgba(0,0,0,.42); padding: 4px 9px; border-radius: 6px; }
+.fs-hint.show { opacity: 1; }
 
 /* ---------- fullscreen pan/zoom (models grid) ---------- */
 #compareModal.models .cm-mgrid .mpane-view { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; position: relative; overflow: hidden; background: #000; }
 #compareModal.models .cm-mgrid .mpane-view img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#compareModal.models .cm-panel.fs-on .cm-mgrid.blinkfade .mpane-view img { position: static; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; transform: none; margin: 0 auto; }
+#compareModal.models .cm-panel.fs-on .cm-mgrid.blinkfade .mpane { display: flex; }
 #compareModal.models .cm-panel.fs-on .cm-mgrid .mpane-view { cursor: grab; touch-action: none; }
 #compareModal.models .cm-panel.fs-on .cm-mgrid .mpane-view.dragging { cursor: grabbing; }
 #compareModal.models .cm-panel.fs-on .cm-mgrid .mpane-view img {
