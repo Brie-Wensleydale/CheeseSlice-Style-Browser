@@ -20,9 +20,9 @@ let state = { character: "", model: "", category: "styles", section: "", view: "
 const CATEGORIES = [
   { id: "styles", label: "styles" },
   { id: "anima", label: "anima + lora" },
-  { id: "mmh3", label: "MMH3 Image" },
-  { id: "qwen", label: "Qwen 2.1" },
-  { id: "moss", label: "MOSS Image" },
+  { id: "mmh3", label: "styles" },
+  { id: "qwen", label: "styles" },
+  { id: "moss", label: "styles" },
   { id: "pose", label: "poses" },
   { id: "gestures", label: "hand gestures" },
   { id: "wardrobe", label: "wardrobe" },
@@ -33,8 +33,9 @@ const CATEGORIES = [
 ];
 /* Temporarily hidden until the other sets are complete (style sets only):
    - Anima is removed from the model drop-down.
-   - every type except the complete style sets is removed from the type drop-down.
-   Delete the entries here to bring things back. */
+   - every type except style is removed from the type drop-down (the drop-down
+     itself stays, showing the single available type).
+   Delete the entries here to bring categories back later. */
 const HIDDEN_MODELS = [/^anima/i];
 const HIDDEN_CATEGORIES = ["anima", "pose", "gestures", "wardrobe", "scenes", "lighting", "mood", "camera"];
 /* Categories whose cards are all one model: model filter locks to it. */
@@ -155,7 +156,7 @@ function populateSelects() {
     cat.innerHTML = "";
     for (const c of cats) cat.appendChild(new Option(c.label, c.id));
     cat.value = state.category;
-    cat.hidden = cats.length < 2;
+    cat.hidden = cats.length === 0;
   }
 
   const c = $("charFilter");
