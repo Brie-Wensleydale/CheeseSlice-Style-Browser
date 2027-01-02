@@ -21,6 +21,8 @@ const CATEGORIES = [
   { id: "styles", label: "styles" },
   { id: "anima", label: "anima + lora" },
   { id: "mmh3", label: "MMH3 Image" },
+  { id: "qwen", label: "Qwen 2.1" },
+  { id: "moss", label: "MOSS Image" },
   { id: "pose", label: "poses" },
   { id: "gestures", label: "hand gestures" },
   { id: "wardrobe", label: "wardrobe" },
@@ -30,7 +32,7 @@ const CATEGORIES = [
   { id: "camera", label: "camera" },
 ];
 /* Categories whose cards are all one model: model filter locks to it. */
-const CATEGORY_MODELS = { anima: "Anima + LoRA", mmh3: "MMH3 Image" };
+const CATEGORY_MODELS = { anima: "Anima + LoRA", mmh3: "MMH3 Image", qwen: "Qwen 2.1", moss: "MOSS Image" };
 const CATEGORY_TAGS = {
   styles: [],
   anima: [],
