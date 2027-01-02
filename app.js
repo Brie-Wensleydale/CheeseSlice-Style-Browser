@@ -798,20 +798,30 @@ const CMP_MODELS = [
   { key: "mmh3", label: "MiniMax H3", match: (m) => /mmh3|minimax/i.test(m) },
   { key: "qwen", label: "Qwen 2.1", match: (m) => /qwen/i.test(m) },
 ];
+const MAX_CMP_MODELS = 4; /* default cap on how many models show at once; raise if more models arrive */
 const LS_CMP = "atlas.cmp";
 let cmp = null, blinkTimer = null;
 
 function cmpState() {
   if (cmp) return cmp;
   const saved = lsGet(LS_CMP, {}) || {};
-  cmp = { tab: "ab", on: Array.isArray(saved.on) ? saved.on.slice() : CMP_MODELS.map((m) => m.key), mode: saved.mode === "slider" ? "slider" : "grid", key: null, focus: null, blink: null };
+  const dflt = CMP_MODELS.slice(0, MAX_CMP_MODELS).map((m) => m.key);
+  cmp = { tab: "ab", on: Array.isArray(saved.on) ? saved.on.slice(0, MAX_CMP_MODELS) : dflt, mode: saved.mode === "slider" ? "slider" : "grid", key: null, focus: null, blink: null, cat: "styles", blinkMs: 280, fadeMs: 0 };
   cmp.on = CMP_MODELS.map((m) => m.key).filter((k) => cmp.on.includes(k));
-  if (!cmp.on.length) cmp.on = CMP_MODELS.map((m) => m.key);
+  if (!cmp.on.length) cmp.on = dflt.slice();
   if (cmp.on.length !== 2) cmp.mode = "grid";
   return cmp;
 }
 function cmpSave() { const c = cmpState(); lsSet(LS_CMP, { on: c.on, mode: c.mode }); }
 function cmpEnabled() { return CMP_MODELS.filter((m) => cmpState().on.includes(m.key)); }
+function cmpCats() {
+  let ids = [];
+  try { ids = (categoriesForModel(state.model) || []).map((c) => c.id || c.key || c); } catch (e) {}
+  if (!ids.includes("styles")) ids.unshift("styles");
+  return ids;
+}
+function blinkMsVal() { const v = parseInt(($("cmBlinkInt") || {}).value, 10); return isFinite(v) ? Math.max(60, v) : 280; }
+function fadeMsVal() { const v = parseInt(($("cmFadeInt") || {}).value, 10); return isFinite(v) ? Math.max(0, v) : 0; }
 function cmpKeyFor(s) { return s && s.atlas_id ? s.character + "|" + s.atlas_id : ""; }
 
 let cmpMapCache = null, cmpMapSig = "";
@@ -847,8 +857,11 @@ function cmpImgOf(r) {
   return a[0] || null;
 }
 function cmpUrl(im) { return im ? assetUrl(im.url || im.thumb || "") : ""; }
-function cmpList(char) {
-  const list = DATA.styles.filter((s) => !s.cat && s.atlas_id && s.character === (char || state.character));
+function cmpList(char, cat) {
+  cat = cat || (cmpState().cat || "styles");
+  const list = cat === "styles"
+    ? DATA.styles.filter((s) => !s.cat && s.atlas_id && s.character === (char || state.character))
+    : DATA.styles.filter((s) => s.cat === cat && s.atlas_id && s.character === (char || state.character));
   list.sort((a, b) => (a.index - b.index) || a.style.localeCompare(b.style));
   return list;
 }
@@ -860,6 +873,8 @@ function applyCmpMode() {
   if (!m && blinkTimer) stopBlink();
   $("compareModal").classList.toggle("models", m);
   $("cmModelsCtl").hidden = !m;
+  $("cmMMctl").hidden = !m;
+  $("cmDlImg").hidden = !m;
   $("cmMHint").hidden = !m;
   $("cmGrid").hidden = !m;
   $("cmTabAB").classList.toggle("active", !m);
@@ -893,6 +908,7 @@ function renderModelsCompare() {
     b.onclick = () => {
       const k = b.dataset.key, on = c.on.includes(k);
       if (on && c.on.length === 1) { toast("at least one model must stay on"); return; }
+      if (!on && c.on.length >= MAX_CMP_MODELS) { toast("max " + MAX_CMP_MODELS + " models at once"); return; }
       c.on = CMP_MODELS.map((m) => m.key).filter((mk) => (mk === k ? !on : c.on.includes(mk)));
       if (c.on.length !== 2) c.mode = "grid";
       cmpSave();
@@ -900,6 +916,10 @@ function renderModelsCompare() {
     };
   });
   syncCmpModes();
+  const catSel = $("cmCatSel"), cats = cmpCats();
+  if (!cats.includes(c.cat)) c.cat = "styles";
+  catSel.innerHTML = cats.map((id) => { const cd = (typeof CATEGORIES !== "undefined" ? CATEGORIES : []).find((c) => c.id === id); return `<option value="${esc(id)}">${esc((cd && (cd.label || cd.name)) || (id === "styles" ? "styles" : id))}</option>`; }).join("");
+  catSel.value = c.cat;
   const items = cmpItems(), sel = $("cmStyleSel"), grid = $("cmGrid");
   if (!items.length) {
     sel.innerHTML = `<option value="">— no styles match —</option>`;
@@ -916,10 +936,11 @@ function renderModelsCompare() {
     renderModelSlider(cur.key, enabled);
   } else {
     grid.className = "cm-mgrid n" + enabled.length;
+    const ttl = (m) => `${m.label} - ${cur.s.style}`;
     grid.innerHTML = enabled.map((m) => {
       const im = cmpImgOf(cmpRow(cur.key, m.key));
-      if (!im) return `<div class="mpane mpane-empty" data-mkey="${m.key}"><div class="mpane-title">${esc(m.label)}</div><span class="mpane-msg">unavailable in ${esc(m.label)}</span></div>`;
-      return `<figure class="mpane" data-mkey="${m.key}"><figcaption class="mpane-title">${esc(m.label)}</figcaption><img src="${esc(cmpUrl(im))}" data-full="${esc(cmpUrl(im))}" alt=""></figure>`;
+      if (!im) return `<div class="mpane mpane-empty" data-mkey="${m.key}"><div class="mpane-title">${esc(ttl(m))}</div><span class="mpane-msg">unavailable in ${esc(m.label)}</span></div>`;
+      return `<figure class="mpane" data-mkey="${m.key}"><figcaption class="mpane-title">${esc(ttl(m))}</figcaption><img src="${esc(cmpUrl(im))}" data-full="${esc(cmpUrl(im))}" alt=""></figure>`;
     }).join("");
     grid.querySelectorAll(".mpane").forEach((p) => {
       p.onclick = () => {
@@ -978,8 +999,11 @@ function cmpApplySolo() {
   const want = c.blink != null ? (en[c.blink % en.length] || {}).key : c.focus;
   if (want) target = grid.querySelector(`.mpane[data-mkey="${want}"]:not(.mpane-empty)`);
   if (!target && c.focus && c.blink == null) c.focus = null;
+  const fade = (c.blink != null && target) ? fadeMsVal() : 0;
+  grid.style.setProperty("--cmfade", fade + "ms");
   grid.querySelectorAll(".mpane").forEach((p) => p.classList.toggle("solo", p === target));
-  grid.classList.toggle("solo", !!target);
+  grid.classList.toggle("blinkfade", fade > 0);
+  grid.classList.toggle("solo", !!target && fade === 0);
   if (target) {
     const im = target.querySelector("img");
     if (im && im.dataset.full && !im.dataset.upgraded) { im.src = im.dataset.full; im.dataset.upgraded = "1"; }
@@ -992,7 +1016,7 @@ function startBlink() {
   c.focus = null;
   c.blink = 0;
   cmpApplySolo();
-  blinkTimer = setInterval(() => { c.blink = (c.blink + 1) % cmpEnabled().length; cmpApplySolo(); }, 280);
+  blinkTimer = setInterval(() => { c.blink = (c.blink + 1) % cmpEnabled().length; cmpApplySolo(); }, blinkMsVal());
   syncCmpModes();
 }
 function stopBlink() {
@@ -1001,6 +1025,26 @@ function stopBlink() {
   if (cmp) cmp.blink = null;
   cmpApplySolo();
   if ($("cmBlinkMode")) syncCmpModes();
+}
+function cmpDownloadImage() {
+  const c = cmpState(), en = cmpEnabled();
+  let mk = c.focus || (en[0] || {}).key;
+  if (c.blink != null) mk = (en[c.blink % en.length] || {}).key;
+  const items = cmpItems();
+  const cur = items.find((x) => x.key === c.key) || items[0];
+  const m = CMP_MODELS.find((x) => x.key === mk);
+  if (!cur || !m) { toast("nothing to download"); return; }
+  const im = cmpImgOf(cmpRow(cur.key, mk));
+  if (!im) { toast("no image for " + m.label); return; }
+  const url = cmpUrl(im);
+  const slug = (cur.s.style || "style").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 64);
+  const name = `${m.key}_${cur.s.atlas_id || cur.s.index || "style"}_${slug}.jpg`;
+  toast("↓ " + name);
+  fetch(url).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => {
+    const a = document.createElement("a"), u = URL.createObjectURL(b);
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 3000);
+  }).catch(() => { window.open(url, "_blank"); });
 }
 function cmpSetMode(m) {
   const c = cmpState();
@@ -1092,6 +1136,17 @@ function bindModelsCompare() {
   $("cmGridMode").onclick = () => cmpSetMode("grid");
   $("cmPairMode").onclick = () => cmpSetMode("slider");
   $("cmBlinkMode").onclick = () => { if (blinkTimer) stopBlink(); else startBlink(); };
+  $("cmCatSel").onchange = (e) => {
+    const c = cmpState();
+    c.cat = e.target.value; c.key = null; c.focus = null;
+    stopBlink();
+    e.target.blur();
+    renderModelsCompare();
+  };
+  const retime = () => { if (blinkTimer) { stopBlink(); startBlink(); } else { cmpApplySolo(); } cmpSave(); };
+  $("cmBlinkInt").onchange = retime;
+  $("cmFadeInt").onchange = retime;
+  $("cmDlImg").onclick = () => cmpDownloadImage();
   document.addEventListener("keyup", (e) => { if (e.key === " " && blinkTimer) stopBlink(); });
   window.addEventListener("blur", () => { if (blinkTimer) stopBlink(); });
 }

@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>CheeseSlice ✦ Style Atlas</title>
-<link rel="stylesheet" href="style.css?v=20270102d">
+<link rel="stylesheet" href="style.css?v=20270102e">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 </head>
 <body>
@@ -162,26 +162,36 @@
   <div class="cm-panel">
     <button class="lb-close" id="cmClose">✕</button>
     <div class="cm-head">
-      <div class="cm-tabs">
-        <button id="cmTabAB" class="active" title="compare two styles">✦ A/B</button>
-        <button id="cmTabModels" title="compare models on the same style">▦ models</button>
-      </div>
-      <select id="cmA" class="cm-abonly" title="A"></select>
-      <span class="cm-vs cm-abonly">vs</span>
-      <select id="cmB" class="cm-abonly" title="B"></select>
-      <div class="cm-mctl" id="cmModelsCtl" hidden>
-        <select id="cmStyleSel" title="style"></select>
-        <div class="cm-chips" id="cmChips"></div>
-        <div class="cm-mmodes">
-          <button id="cmGridMode" class="active" title="grid of every enabled model">▦ grid</button>
-          <button id="cmPairMode" title="slider wipe — needs exactly 2 models on">⇄ slider</button>
-          <button id="cmBlinkMode" title="blink — hold Space to cycle the enabled models">✦ blink</button>
+      <div class="cm-row cm-row1">
+        <div class="cm-tabs">
+          <button id="cmTabAB" class="active" title="compare two styles">✦ A/B</button>
+          <button id="cmTabModels" title="compare models on the same style">▦ models</button>
+        </div>
+        <div class="cm-chipwrap cm-mctl" id="cmModelsCtl" hidden>
+          <div class="cm-chips" id="cmChips"></div>
+        </div>
+        <div class="cm-right">
+          <button id="cmDlImg" class="cm-mctl" hidden title="download the image on screen">↓ download image</button>
+          <button id="cmFs" title="Fullscreen (F)">⛶</button>
         </div>
       </div>
-      <div class="cm-modes">
+      <div class="cm-row cm-row2">
+        <select id="cmA" class="cm-abonly" title="A"></select>
+        <span class="cm-vs cm-abonly">vs</span>
+        <select id="cmB" class="cm-abonly" title="B"></select>
         <button id="cmSliderMode" class="active cm-abonly" title="overlay: drag the handle to reveal B underneath A">⇄ slider</button>
         <button id="cmSideBySide" class="cm-abonly" title="both images side by side">▤ side by side</button>
-        <button id="cmFs" title="Fullscreen (F)">⛶</button>
+        <div class="cm-mmctl cm-mctl" id="cmMMctl" hidden>
+          <select id="cmCatSel" title="category"></select>
+          <select id="cmStyleSel" title="style"></select>
+          <div class="cm-modes" id="cmMModes">
+            <button id="cmGridMode" class="active" title="grid of every enabled model">▦ grid</button>
+            <button id="cmPairMode" title="slider wipe — needs exactly 2 models on">⇄ slider</button>
+            <button id="cmBlinkMode" title="blink — hold Space to cycle the enabled models">✦ blink</button>
+          </div>
+          <label class="cm-num" title="blink interval (ms)">blink <input id="cmBlinkInt" type="number" min="60" step="20" value="280"> ms</label>
+          <label class="cm-num" title="fade interval (ms) — 0 = instant, no fade">fade <input id="cmFadeInt" type="number" min="0" step="20" value="0"> ms</label>
+        </div>
       </div>
     </div>
     <div class="cm-stage" id="cmStage">
@@ -201,8 +211,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="workflows.js?v=20270102d"></script>
+<script src="workflows.js?v=20270102e"></script>
 <script>window.STATIC = true;</script>
-<script src="app.js?v=20270102d"></script>
+<script src="app.js?v=20270102e"></script>
 </body>
 </html>
