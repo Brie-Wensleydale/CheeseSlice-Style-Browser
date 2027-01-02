@@ -31,6 +31,12 @@ const CATEGORIES = [
   { id: "mood", label: "mood" },
   { id: "camera", label: "camera" },
 ];
+/* Temporarily hidden until the other sets are complete (style sets only):
+   - Anima is removed from the model drop-down.
+   - every type except the complete style sets is removed from the type drop-down.
+   Delete the entries here to bring things back. */
+const HIDDEN_MODELS = [/^anima/i];
+const HIDDEN_CATEGORIES = ["anima", "pose", "gestures", "wardrobe", "scenes", "lighting", "mood", "camera"];
 /* Categories whose cards are all one model: model filter locks to it. */
 const CATEGORY_MODELS = { anima: "Anima + LoRA", mmh3: "MMH3 Image", qwen: "Qwen 2.1", moss: "MOSS Image" };
 const CATEGORY_TAGS = {
@@ -128,13 +134,14 @@ function categoriesForModel(model) {
     const fixed = CATEGORY_MODELS[cat];
     if (fixed ? fixed === model : (!s.model || s.model === model)) have.add(cat);
   }
-  return CATEGORIES.filter((c) => have.has(c.id));
+  return CATEGORIES.filter((c) => have.has(c.id) && !HIDDEN_CATEGORIES.includes(c.id));
 }
 
 function populateSelects() {
   const m = $("modelFilter");
   m.innerHTML = "";
-  const models = (DATA.models && DATA.models.length) ? DATA.models : ["—"];
+  const models = ((DATA.models && DATA.models.length) ? DATA.models : ["—"])
+    .filter((x) => !HIDDEN_MODELS.some((re) => re.test(x)));
   for (const x of models) m.appendChild(new Option(x, x));
   if (!models.includes(state.model)) state.model = models[0];
   m.value = state.model;
