@@ -940,7 +940,7 @@ function renderModelsCompare() {
     grid.innerHTML = enabled.map((m) => {
       const im = cmpImgOf(cmpRow(cur.key, m.key));
       if (!im) return `<div class="mpane mpane-empty" data-mkey="${m.key}"><div class="mpane-title">${esc(ttl(m))}</div><span class="mpane-msg">unavailable in ${esc(m.label)}</span></div>`;
-      return `<figure class="mpane" data-mkey="${m.key}"><figcaption class="mpane-title">${esc(ttl(m))}</figcaption><img src="${esc(cmpUrl(im))}" data-full="${esc(cmpUrl(im))}" alt=""></figure>`;
+      return `<figure class="mpane" data-mkey="${m.key}"><figcaption class="mpane-title">${esc(ttl(m))}</figcaption><div class="mpane-view"><img src="${esc(cmpUrl(im))}" data-full="${esc(cmpUrl(im))}" alt=""></div></figure>`;
     }).join("");
     grid.querySelectorAll(".mpane").forEach((p) => {
       p.onclick = () => {
@@ -1069,8 +1069,104 @@ function cmpPreload(items, idx) {
     if (im) { const i = new Image(); i.src = cmpUrl(im); }
   }
 }
+/* ---------- fullscreen pan / zoom for the model grid (mirrored on every pane) ----------
+   z = 1 means image width == panel width (fit width; leftover bottom is black).
+   z max = 20x. Pan/zoom state lives in CSS vars on #cmGrid so every pane shares it. */
+const pz = { z: 1, tx: 0, ty: 0, drag: null, suppress: false };
+const PZ_MIN = 1, PZ_MAX = 20, PZ_STEP = 90;
+function pzActive() {
+  return !!fsElement() && $("compareModal").hidden === false && cmpState().tab === "models" && cmpState().mode !== "slider";
+}
+function pzView() {
+  const g = $("cmGrid"); if (!g) return null;
+  const vs = [...g.querySelectorAll(".mpane-view")];
+  return vs.find((v) => v.offsetParent && v.clientWidth > 0) || null;
+}
+function pzDims() {
+  const v = pzView(); if (!v) return null;
+  const img = v.querySelector("img");
+  const nw = (img && img.naturalWidth) || 2, nh = (img && img.naturalHeight) || 3;
+  return { vw: v.clientWidth, vh: v.clientHeight, bh: v.clientWidth * nh / nw };
+}
+function pzClamp() {
+  const d = pzDims(); if (!d) return;
+  pz.tx = Math.min(0, Math.max(d.vw - d.vw * pz.z, pz.tx));
+  pz.ty = (d.bh * pz.z >= d.vh) ? Math.min(0, Math.max(d.vh - d.bh * pz.z, pz.ty)) : 0;
+}
+function pzApply() {
+  const g = $("cmGrid"); if (!g) return;
+  g.style.setProperty("--pz", pz.z);
+  g.style.setProperty("--px", pz.tx.toFixed(1) + "px");
+  g.style.setProperty("--py", pz.ty.toFixed(1) + "px");
+}
+function pzReset() { pz.z = 1; pz.tx = 0; pz.ty = 0; pzApply(); }
+function pzZoom(f, cx, cy) {
+  const d = pzDims(); if (!d) return;
+  const nz = Math.min(PZ_MAX, Math.max(PZ_MIN, pz.z * f));
+  if (Math.abs(nz - pz.z) < 1e-4) return;
+  if (cx == null) { cx = d.vw / 2; cy = d.vh / 2; }
+  pz.tx = cx - (cx - pz.tx) * (nz / pz.z);
+  pz.ty = cy - (cy - pz.ty) * (nz / pz.z);
+  pz.z = nz; pzClamp(); pzApply();
+}
+function pzPan(dx, dy) { pz.tx += dx; pz.ty += dy; pzClamp(); pzApply(); }
+function pzKeys(e) {
+  if (!pzActive()) return false;
+  const k = e.key;
+  const pan = (dx, dy) => { e.preventDefault(); pzPan(dx, dy); return true; };
+  if (k === "ArrowLeft" || k === "a" || k === "A") return pan(PZ_STEP, 0);
+  if (k === "ArrowRight" || k === "d" || k === "D") return pan(-PZ_STEP, 0);
+  if (k === "ArrowUp" || k === "w" || k === "W") return pan(0, PZ_STEP);
+  if (k === "ArrowDown" || k === "s" || k === "S") return pan(0, -PZ_STEP);
+  if (k === "q" || k === "Q" || k === "-" || k === "_") { e.preventDefault(); pzZoom(1 / 1.25); return true; }
+  if (k === "e" || k === "E" || k === "+" || k === "=") { e.preventDefault(); pzZoom(1.25); return true; }
+  if (k === "0") { e.preventDefault(); pzReset(); return true; }
+  return false;
+}
+function bindPz() {
+  const g = $("cmGrid"); if (!g || g.dataset.pz) return;
+  g.dataset.pz = "1";
+  g.addEventListener("wheel", (e) => {
+    if (!pzActive()) return;
+    e.preventDefault();
+    const v = pzView(); if (!v) return;
+    const r = v.getBoundingClientRect();
+    pzZoom(Math.exp(-e.deltaY * 0.0012), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  g.addEventListener("pointerdown", (e) => {
+    if (!pzActive() || e.button !== 0) return;
+    const v = e.target.closest && e.target.closest(".mpane-view");
+    if (!v) return;
+    pz.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    pz.suppress = false;
+    v.classList.add("dragging");
+    try { v.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  g.addEventListener("pointermove", (e) => {
+    const d = pz.drag; if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
+    d.x = e.clientX; d.y = e.clientY;
+    pzPan(dx, dy);
+  });
+  const end = (e) => {
+    const d = pz.drag; if (!d || (e && d.id !== e.pointerId)) return;
+    if (d.moved) pz.suppress = true;
+    pz.drag = null;
+    const g2 = $("cmGrid"); if (g2) g2.querySelectorAll(".mpane-view.dragging").forEach((v) => v.classList.remove("dragging"));
+  };
+  g.addEventListener("pointerup", end);
+  g.addEventListener("pointercancel", end);
+  g.addEventListener("click", (e) => {
+    if (!pz.suppress) return;
+    pz.suppress = false;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+}
 function handleModelsKey(e) {
   const c = cmpState(), grid = $("cmGrid");
+  if (pzKeys(e)) return true;
   if (e.key === " ") {
     e.preventDefault();
     if (!e.repeat) startBlink();
@@ -1197,10 +1293,14 @@ function toggleFullscreen() {
 }
 function onFsChange() {
   if (!fsElement()) { fsFit = "height"; applyFsFit(); }
+  if (typeof pzReset === "function") pzReset();
   syncFs();
 }
 function syncFs() {
-  const on = !!fsElement();
+  const el = fsElement();
+  document.querySelectorAll(".fs-on").forEach((x) => { if (x !== el) x.classList.remove("fs-on"); });
+  if (el) el.classList.add("fs-on");
+  const on = !!el;
   const inCompare = on && !!(fsElement() && fsElement().classList.contains("cm-panel"));
   const b = $("lbFs"), cb = $("cmFs");
   if (b) {
@@ -1245,6 +1345,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
 }
 
+bindPz();
 init();
 
 /* debug handle: lets a headless check poke the live state without touching internals */
@@ -1255,4 +1356,5 @@ window.__atlas = {
   renderGrid, render, filterStyles, openLightbox, openCompare, setCompare,
   cmpState, cmpEnabled, openCompareModels, setCmpTab, renderModelsCompare, stepCmpStyle,
   startBlink, stopBlink, cmpApplySolo, buildCmpMap, cmpRow,
+  pz, pzZoom, pzPan, pzReset, pzActive,
 };
